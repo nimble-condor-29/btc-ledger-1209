@@ -25,7 +25,8 @@ EF, ES = 8, 32            # fast / slow EMA spans
 MF, MS = 16, 48           # momentum lookbacks (4h / 12h)
 ER_N, ER_MIN = 32, 0.35   # efficiency-ratio window and floor
 ENTRY_MOM, ENTRY_VOL = 0.018, 2.5
-BUY_PCT, ADD_PCT = 80, 40
+BUY_PCT, BUY_PCT_STRONG, ADD_PCT = 60, 80, 40
+ER_STRONG = 0.50  # efficiency ratio above which the first buy goes to BUY_PCT_STRONG
 ADD_GAIN, ADD_GAP = 0.010, 8
 TRAIL_MIN, TRAIL_VOL = 0.015, 4.0
 DD_GUARD, COOLDOWN, ASSET_CD = 0.008, 24, 16
@@ -187,7 +188,12 @@ class Bot:
                     and self.step_idx > self.cooldown_until
                     and self.step_idx > self.asset_cd.get(asset, -1)
                     and dd < DD_GUARD):
-                act = {"action": "buy", "pct": BUY_PCT}
+                # Size by trend quality: an efficiency ratio above
+                # ER_STRONG means the move travelled cleanly, so the
+                # first buy takes the larger share; a marginal trend
+                # starts smaller and must earn its add.
+                pct = BUY_PCT_STRONG if er > ER_STRONG else BUY_PCT
+                act = {"action": "buy", "pct": pct}
                 self.last_add[asset] = self.step_idx
             elif self.trades == 0 and self.step_idx >= QUAL_STEP:
                 act = {"action": "buy", "pct": 20}
